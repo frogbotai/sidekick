@@ -375,7 +375,8 @@ export interface RecorderSink {
  * field, a field whose name, id, label or placeholder says password, code or card, or one styled
  * with `-webkit-text-security`. It stays secret after a Show button makes it text, or swaps in a
  * new field at the same selector, with the same name or label in the same form, or in its place:
- * each press and keystroke first re-scans for secret fields and takes the page's pending changes.
+ * each press re-scans for secret fields, and each press and keystroke first takes the page's
+ * pending changes.
  * Personal fields send their autocomplete token as `masked` in place of the value, and stay masked
  * if the page drops the token (D3 B). The value typed into a secret or masked field goes to
  * `secret`, so the worker can scrub it wherever the page echoes it.
