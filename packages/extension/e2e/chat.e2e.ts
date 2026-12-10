@@ -363,7 +363,7 @@ test('fits a 320px panel: the chat, the Providers view and the options page', as
   await expect.poll(() => overflows(panel)).toEqual({ page: false, elements: [] });
 
   await panel.getByRole('button', { name: 'Open navigation' }).click();
-  await panel.getByRole('button', { name: 'Providers', exact: true }).click();
+  await panel.getByRole('link', { name: 'Providers', exact: true }).click();
   await expect(panel.getByText('Keys stay on this device.', { exact: false })).toBeVisible();
   await expect.poll(() => overflows(panel)).toEqual({ page: false, elements: [] });
 

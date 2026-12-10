@@ -342,6 +342,7 @@ export function ChatPanel({
         toolRenderers={TOOL_RENDERERS}
         faviconUrl={faviconUrl}
         commands={composerCommands}
+        detail="verbose"
       >
         <PanelNav
           adapter={adapter}

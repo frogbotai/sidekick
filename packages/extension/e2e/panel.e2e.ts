@@ -124,14 +124,14 @@ test('the nav drawer opens from its toggle, closes on Escape and the backdrop, a
 
   for (const name of ['Providers', 'Agents', 'Commands']) {
     await openNav(panel);
-    await drawer(panel).getByRole('button', { name, exact: true }).click();
+    await drawer(panel).getByRole('link', { name, exact: true }).click();
     await expect(drawer(panel)).toHaveAttribute('data-nav-state', 'mobile-nav-closed');
     await expect(panel.getByRole('region', { name, exact: true })).toBeVisible();
     await expect(panel.locator('.sidekick-panel__title')).toHaveText(name);
   }
 
   await openNav(panel);
-  await drawer(panel).getByRole('button', { name: 'New chat', exact: true }).click();
+  await drawer(panel).getByRole('link', { name: 'New chat', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Connect a provider' })).toBeVisible();
   await expect(panel.locator('.sidekick-panel__title')).toHaveText('New chat');
 
@@ -155,7 +155,7 @@ test('a chat picked in the nav opens, and the open one is marked', async ({
   await connect(panel);
   await send(panel, 'First');
   await expect(panel.getByText('First answer.')).toBeVisible();
-  await panel.getByRole('button', { name: 'New chat', exact: true }).click();
+  await panel.getByRole('link', { name: 'New chat', exact: true }).click();
   await send(panel, 'Second');
   await expect(panel.getByText('Second answer.')).toBeVisible();
 
@@ -234,7 +234,7 @@ test('Sidekick’s own screens set no text under 12px', async ({
 
   for (const name of ['Providers', 'Agents', 'Commands']) {
     await openNav(panel);
-    await drawer(panel).getByRole('button', { name, exact: true }).click();
+    await drawer(panel).getByRole('link', { name, exact: true }).click();
     await expect(panel.getByRole('region', { name, exact: true })).toBeVisible();
     expect(await tinyText(panel)).toEqual([]);
   }
