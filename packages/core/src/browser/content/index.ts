@@ -78,6 +78,8 @@ export interface ContentOptions {
     /** Whether the person's tab is being recorded, for a frame that loads mid-recording. */
     recording: () => Promise<boolean>;
     step: (step: RecordedStep) => Promise<void>;
+    /** A value typed into a redacted or masked field, which the worker scrubs from the steps. */
+    secret: (value: string) => Promise<void>;
   };
 }
 
@@ -88,6 +90,7 @@ const chromeWorker: NonNullable<ContentOptions['worker']> = {
   identify: () => callWorker(contentProtocol, 'frame.identify', {}),
   recording: async () => (await callWorker(contentProtocol, 'recorder.state', {})).on,
   step: async (step) => void (await callWorker(contentProtocol, 'recorder.step', step)),
+  secret: async (value) => void (await callWorker(contentProtocol, 'recorder.secret', { value })),
 };
 
 /** The content script's answers to the worker for one frame's document (req. 9–12, 16–17, 23). */
@@ -99,7 +102,10 @@ export function createContent({
   let frameId = 0;
   const refs = createRefs(() => frameId);
   let indicator: Indicator | undefined;
-  const recorder = createRecorder((step) => void worker.step(step).catch(() => undefined));
+  const recorder = createRecorder({
+    step: (step) => void worker.step(step).catch(() => undefined),
+    secret: (value) => void worker.secret(value).catch(() => undefined),
+  });
 
   listenForFrames(worker.identify);
 

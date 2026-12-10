@@ -30,6 +30,7 @@ async function browserOverContent(html: string) {
       identify: () => Promise.resolve({ frameId: 0, key: 'worker-key' }),
       recording: () => Promise.resolve(false),
       step: () => Promise.resolve(),
+      secret: () => Promise.resolve(),
     },
   });
 

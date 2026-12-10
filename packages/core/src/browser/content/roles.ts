@@ -1,6 +1,41 @@
 export const REDACT_AUTOCOMPLETE =
   /(^|\s)(current-password|new-password|one-time-code|cc-[a-z-]+)(\s|$)/i;
 
+const SECRET_WORDS =
+  /\b(pass(word|wd|code|phrase)?|pwd|pin|otp|totp|one ?time|2fa|mfa|verification|auth(entication)? code|security code|sms code|card ?(number|num|no)|cc ?(number|num|no|csc|cvc|cvv|exp)|credit card|debit card|cvc2?|cvv2?|csc|expiry|expiration|exp (date|month|year)|mm ?yy(yy)?)\b/;
+
+const TEXT_SECURITY = '-webkit-text-security';
+
+function words(text: string) {
+  return text
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ');
+}
+
+function hidesText(element: Element) {
+  const computed = getComputedStyle(element).getPropertyValue(TEXT_SECURITY).trim();
+  const inline = /-webkit-text-security\s*:\s*([a-z]+)/i.exec(element.getAttribute('style') ?? '');
+  const value = computed || inline?.[1] || 'none';
+
+  return value.toLowerCase() !== 'none';
+}
+
+/**
+ * A field whose name, id, label or placeholder says it holds a password, a one-time code or card
+ * details, or that the page styles to hide its characters, as Claude for Chrome treats a password.
+ */
+export function looksSecret(element: Element) {
+  const said = [
+    element.getAttribute('name') ?? '',
+    element.id,
+    nameOf(element, roleOf(element)),
+    element.getAttribute('placeholder') ?? '',
+  ].join(' ');
+
+  return SECRET_WORDS.test(` ${words(said)} `) || hidesText(element);
+}
+
 export const INTERACTIVE = new Set([
   'button',
   'link',
