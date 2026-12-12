@@ -128,7 +128,7 @@ test('a research model picked in Agents is stored per agent, and “the chat’s
   const panel = await openPanel();
 
   await connect(panel);
-  await panel.getByRole('button', { name: 'Agents' }).click();
+  await panel.getByRole('link', { name: 'Agents' }).click();
 
   const research = panel.getByRole('region', { name: /^Research/ });
   const picker = research.getByRole('combobox', { name: 'Research model' });
