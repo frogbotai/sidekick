@@ -81,7 +81,7 @@ test('with only an OpenAI key and FrogBot never connected, keyless providers sea
     ],
   });
 
-  await panel.getByRole('button', { name: 'Providers', exact: true }).click();
+  await panel.getByRole('link', { name: 'Providers', exact: true }).click();
 
   const exa = panel
     .getByRole('region', { name: 'Web search' })
@@ -112,7 +112,7 @@ test('with only an OpenAI key and FrogBot never connected, keyless providers sea
     });
   });
 
-  await panel.getByRole('button', { name: 'New chat' }).click();
+  await panel.getByRole('link', { name: 'New chat' }).click();
   await panel.evaluate(() => chrome.storage.local.remove('websearch:provider'));
 
   const second = search(panel, 'exa please');

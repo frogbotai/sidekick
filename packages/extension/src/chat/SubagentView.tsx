@@ -95,7 +95,12 @@ export function SubagentView({
   );
 
   return (
-    <ChatProvider adapter={view} toolRenderers={TOOL_CARDS} faviconUrl={faviconUrl}>
+    <ChatProvider
+      adapter={view}
+      toolRenderers={TOOL_CARDS}
+      faviconUrl={faviconUrl}
+      detail="verbose"
+    >
       <Chat
         agent={agent}
         chatId={sessionID}

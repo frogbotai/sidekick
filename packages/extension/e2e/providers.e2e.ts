@@ -96,7 +96,7 @@ test('a rejected key shows bad-key and is not stored', async ({ context, openPan
 
   const panel = await openPanel();
 
-  await panel.getByRole('button', { name: 'Providers', exact: true }).click();
+  await panel.getByRole('link', { name: 'Providers', exact: true }).click();
 
   const openai = panel.getByRole('region', { name: 'OpenAI', exact: true });
 
@@ -118,7 +118,7 @@ test('a good key connects OpenAI, the picker groups catalog and custom models, a
 
   const panel = await openPanel();
 
-  await panel.getByRole('button', { name: 'Providers', exact: true }).click();
+  await panel.getByRole('link', { name: 'Providers', exact: true }).click();
 
   const openai = panel.getByRole('region', { name: 'OpenAI', exact: true });
 
@@ -145,7 +145,7 @@ test('a good key connects OpenAI, the picker groups catalog and custom models, a
   expect(await logo('OpenAI').innerHTML()).not.toBe(await logo('Fixture').innerHTML());
   served.push('echo-2');
 
-  await panel.getByRole('button', { name: 'New chat' }).click();
+  await panel.getByRole('link', { name: 'New chat' }).click();
 
   const trigger = panel.getByRole('button', { name: 'Fixture New' });
 
@@ -163,7 +163,7 @@ test('a good key connects OpenAI, the picker groups catalog and custom models, a
   await panel.getByRole('textbox').press('Enter');
   await expect(panel.getByText('Hello from the fixture')).toBeVisible();
 
-  await panel.getByRole('button', { name: 'New chat' }).click();
+  await panel.getByRole('link', { name: 'New chat' }).click();
   await panel.evaluate(() => chrome.storage.local.set({ model: 'openai/retired' }));
   await expect(panel.getByText('Model unavailable: openai/retired.')).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Fixture New' })).toBeVisible();
@@ -177,7 +177,7 @@ test('an Ollama that refuses the extension shows the OLLAMA_ORIGINS fix', async 
 
   const panel = await openPanel();
 
-  await panel.getByRole('button', { name: 'Providers', exact: true }).click();
+  await panel.getByRole('link', { name: 'Providers', exact: true }).click();
 
   const ollama = panel.getByRole('region', { name: 'Ollama' });
 
@@ -244,7 +244,7 @@ test('a pasted FrogBot key connects, shows the balance, the models and FrogBotâ€
 
   const panel = await openPanel();
 
-  await panel.getByRole('button', { name: 'Providers', exact: true }).click();
+  await panel.getByRole('link', { name: 'Providers', exact: true }).click();
 
   const frogbot = panel.getByRole('region', { name: 'FrogBot', exact: true });
 
@@ -258,7 +258,7 @@ test('a pasted FrogBot key connects, shows the balance, the models and FrogBotâ€
   await expect(frogbot.getByText('Connected')).toBeVisible();
   await expect(frogbot.getByLabel('FrogBot balance')).toHaveText('Balance: $4.50');
 
-  await panel.getByRole('button', { name: 'New chat' }).click();
+  await panel.getByRole('link', { name: 'New chat' }).click();
   await panel.getByRole('button', { name: 'Claude Sonnet 5' }).click();
 
   await expect(
@@ -316,7 +316,7 @@ test('a pasted FrogBot key connects, shows the balance, the models and FrogBotâ€
     'websearch:provider': 'random',
   });
 
-  await panel.getByRole('button', { name: 'Providers', exact: true }).click();
+  await panel.getByRole('link', { name: 'Providers', exact: true }).click();
 
   const custom = panel.getByRole('region', { name: 'OpenAI-compatible' });
 

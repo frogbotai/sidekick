@@ -75,7 +75,7 @@ test('adds, edits and deletes a command template, and refuses a built-in name', 
   const panel = await openPanel();
 
   await connect(panel);
-  await panel.getByRole('button', { name: 'Commands', exact: true }).click();
+  await panel.getByRole('link', { name: 'Commands', exact: true }).click();
   await expect(view(panel, 'Commands').getByText('No commands yet.')).toBeVisible();
 
   await addCommand(panel, 'new', 'Not a new chat');
@@ -120,7 +120,7 @@ test('lists every agent with its rules and prompt, and an edited prompt survives
   const panel = await openPanel();
 
   await connect(panel);
-  await panel.getByRole('button', { name: 'Agents', exact: true }).click();
+  await panel.getByRole('link', { name: 'Agents', exact: true }).click();
 
   const agents = view(panel, 'Agents');
 
@@ -150,7 +150,7 @@ test('lists every agent with its rules and prompt, and an edited prompt survives
   await expect(prompt).toHaveText('You are Sidekick. Always answer in French.');
 
   await panel.reload();
-  await panel.getByRole('button', { name: 'Agents', exact: true }).click();
+  await panel.getByRole('link', { name: 'Agents', exact: true }).click();
   await expect(prompt).toHaveText('You are Sidekick. Always answer in French.');
   await expect(build.getByText('edited', { exact: true })).toBeVisible();
 
@@ -184,7 +184,7 @@ test('fits a 320px panel: the bar and the Commands, Agents and Help views', asyn
 
   for (const name of ['Commands', 'Agents', 'New chat']) {
     await panel.getByRole('button', { name: 'Open navigation' }).click();
-    await panel.getByRole('button', { name, exact: true }).click();
+    await panel.getByRole('link', { name, exact: true }).click();
 
     if (name !== 'New chat') await expect(view(panel, name)).toBeVisible();
 

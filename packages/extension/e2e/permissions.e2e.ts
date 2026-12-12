@@ -42,7 +42,7 @@ async function newChat(panel: Page) {
 
   if (await toggle.isVisible()) await toggle.click();
 
-  await panel.getByRole('button', { name: 'New chat' }).click();
+  await panel.getByRole('link', { name: 'New chat' }).click();
 }
 
 async function start(context: BrowserContext, openPanel: () => Promise<Page>, page: string) {
