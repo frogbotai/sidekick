@@ -364,7 +364,7 @@ export function ChatPanel({
                 if (next === undefined) void chat.open(undefined);
               }}
               placeholder={PLACEHOLDER}
-              afterAddMenu={<ModeSelect mode={mode} onChange={chooseMode} />}
+              beforeModelPicker={<ModeSelect mode={mode} onChange={chooseMode} />}
               modelPicker={
                 <ModelPicker
                   models={models}

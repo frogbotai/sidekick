@@ -301,7 +301,12 @@ test('/model opens the picker or picks a match, and /permissions opens the optio
   await pick(panel, 'model');
   await expect(panel.getByRole('textbox')).toHaveText('/model ');
   await panel.getByRole('textbox').press('Enter');
-  await expect(panel.getByRole('button', { name: /^Select (model|effort)$/ })).toBeVisible();
+
+  await expect(panel.locator('.fb-model-selector__trigger')).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+
   await panel.keyboard.press('Escape');
 
   await send(panel, '/model astra');
