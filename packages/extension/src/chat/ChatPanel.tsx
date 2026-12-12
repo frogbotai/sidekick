@@ -364,17 +364,15 @@ export function ChatPanel({
                 if (next === undefined) void chat.open(undefined);
               }}
               placeholder={PLACEHOLDER}
-              composerStartSlot={
-                <>
-                  <ModelPicker
-                    models={models}
-                    selection={selection}
-                    onChange={choose}
-                    open={pickerOpen}
-                    onOpenChange={setPickerOpen}
-                  />
-                  <ModeSelect mode={mode} onChange={chooseMode} />
-                </>
+              beforeModelPicker={<ModeSelect mode={mode} onChange={chooseMode} />}
+              modelPicker={
+                <ModelPicker
+                  models={models}
+                  selection={selection}
+                  onChange={choose}
+                  open={pickerOpen}
+                  onOpenChange={setPickerOpen}
+                />
               }
               warningContent={warnings}
               dockSlot={dock}

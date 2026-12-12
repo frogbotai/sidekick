@@ -197,7 +197,11 @@ test('closing the recorded tab ends the recording with the tab_closed reason and
 
   await run.call('tabs_open', { url: `${origin()}/tabs.html` });
   await run.call('record_start');
-  await page.waitForTimeout(500);
+
+  await expect
+    .poll(async () => (await run.call('record_status')).frames_written ?? 0)
+    .toBeGreaterThan(0);
+
   await page.close();
 
   let status: Partial<RecordingReport> & { recording?: boolean; ended?: string } = {};
