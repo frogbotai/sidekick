@@ -1,4 +1,5 @@
 import type { RecordedStep } from '../../protocol';
+import { createSecrets, type Secrets } from './scrub';
 import type { Page, Tabs } from './types';
 
 /** A step of a demonstration: what a frame recorded, or a new document in the tab. */
@@ -14,6 +15,7 @@ interface Recording {
   entries: Entry[];
   secret: Set<string>;
   masked: Map<string, string>;
+  typed: Secrets;
 }
 
 const LOAD_TIMEOUT_MS = 10_000;
@@ -32,6 +34,12 @@ export interface Recordings {
    * was redacted or masked earlier in the recording stays so. Urls keep no query or fragment.
    */
   step(tabId: number, frameId: number, step: RecordedStep): void;
+  /**
+   * A value the person typed into a redacted or masked field. It stays in memory until `stop`,
+   * which replaces it, wherever a step shows it, with `[redacted]`: in names, nearby text, values,
+   * options, selectors and url paths. A masked fill that arrives in the clear adds its value too.
+   */
+  secret(tabId: number, value: string): void;
   /** Ends the tab's recording, or with `id` the recording `start` returned it for, and gives its steps. */
   stop(tabId: number, id?: number): Promise<DemonstrationStep[]>;
   dispose(): void;
@@ -54,9 +62,12 @@ export function bareUrl(url: string): string {
 }
 
 function hidden(
-  { kind, frameUrl, role, name, nearby, selector }: RecordedStep,
+  recording: Recording,
+  { kind, frameUrl, role, name, nearby, selector, value }: RecordedStep,
   privacy: { redacted: true } | { masked: string },
 ): RecordedStep {
+  if (value) recording.typed.add(value);
+
   return { kind, frameUrl, role, name, nearby, selector, ...privacy };
 }
 
@@ -69,11 +80,13 @@ function sticky(recording: Recording, frameId: number | undefined, step: Recorde
 
   if (step.masked) recording.masked.set(key, step.masked);
 
-  if (recording.secret.has(key)) return step.redacted ? step : hidden(step, { redacted: true });
+  if (recording.secret.has(key)) {
+    return step.redacted ? step : hidden(recording, step, { redacted: true });
+  }
 
   const masked = recording.masked.get(key);
 
-  return masked && !step.masked ? hidden(step, { masked }) : step;
+  return masked && !step.masked ? hidden(recording, step, { masked }) : step;
 }
 
 function bare(step: DemonstrationStep): DemonstrationStep {
@@ -82,10 +95,14 @@ function bare(step: DemonstrationStep): DemonstrationStep {
     : { ...step, frameUrl: bareUrl(step.frameUrl) };
 }
 
+function stepsOf({ entries, typed }: Recording) {
+  return entries.map(({ step }) => typed.step(step));
+}
+
 /** One recording per tab for `demonstrate` (sidekick-21), after browse's demonstration recorder. */
 export function createRecordings({ page, tabs }: { page: Page; tabs: Tabs }): Recordings {
   const active = new Map<number, Recording>();
-  const aside = new Map<number, Entry[]>();
+  const aside = new Map<number, Recording>();
   let next = 0;
 
   const off = (tabId: number) => page.record(tabId, false).catch(() => undefined);
@@ -137,30 +154,40 @@ export function createRecordings({ page, tabs }: { page: Page; tabs: Tabs }): Re
       const earlier = active.get(tabId);
       const id = ++next;
 
-      if (earlier) aside.set(earlier.id, earlier.entries);
+      if (earlier) aside.set(earlier.id, earlier);
 
-      active.set(tabId, { id, entries: [], secret: new Set(), masked: new Map() });
+      active.set(tabId, {
+        id,
+        entries: [],
+        secret: new Set(),
+        masked: new Map(),
+        typed: createSecrets(),
+      });
+
       await arm(tabId);
 
       return id;
     },
     recording: (tabId) => active.has(tabId),
     step: (tabId, frameId, step) => add(tabId, { frameId, step }),
+    secret: (tabId, value) => {
+      active.get(tabId)?.typed.add(value);
+    },
     stop: async (tabId, id) => {
       const recording = active.get(tabId);
 
       if (id !== undefined && recording?.id !== id) {
-        const entries = aside.get(id) ?? [];
+        const earlier = aside.get(id);
 
         aside.delete(id);
 
-        return entries.map(({ step }) => step);
+        return earlier ? stepsOf(earlier) : [];
       }
 
       active.delete(tabId);
       await off(tabId);
 
-      return (recording?.entries ?? []).map(({ step }) => step);
+      return recording ? stepsOf(recording) : [];
     },
     dispose: () => {
       stopCommits();

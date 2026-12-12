@@ -272,6 +272,11 @@ export function createBrowserWorker({ env }: BrowserRuntime): BrowserWorker {
 
         return {};
       },
+      'recorder.secret': ({ value }) => {
+        recordings.secret(tabId, value);
+
+        return {};
+      },
     }),
     connect: (server) => {
       unsubscribers.push(

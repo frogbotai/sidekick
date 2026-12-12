@@ -46,6 +46,7 @@ export function setup({
     identify: vi.fn(() => Promise.resolve({ frameId: 0, key: 'secret' })),
     recording: vi.fn(() => Promise.resolve(recording)),
     step: vi.fn((_step: RecordedStep) => Promise.resolve()),
+    secret: vi.fn((_value: string) => Promise.resolve()),
   };
 
   const { handlers, indicator, recorder } = createContent({ top: true, worker });

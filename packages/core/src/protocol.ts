@@ -418,5 +418,6 @@ export const contentProtocol = defineProtocol({
     'frame.identify': { input: z.object({}), output: z.object({ frameId, key: z.string() }) },
     'recorder.state': { input: z.object({}), output: z.object({ on: z.boolean() }) },
     'recorder.step': { input: recordedStep, output: z.object({}) },
+    'recorder.secret': { input: z.object({ value: z.string() }), output: z.object({}) },
   },
 });

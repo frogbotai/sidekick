@@ -1,6 +1,14 @@
 import type { RecordedStep } from '../../protocol';
 import { deepActiveElement, hitTest, isOwn, parentAcross, shadowOf } from './dom';
-import { clip, isChecked, nameOf, REDACT_AUTOCOMPLETE, roleOf, valueOf } from './roles';
+import {
+  clip,
+  isChecked,
+  looksSecret,
+  nameOf,
+  REDACT_AUTOCOMPLETE,
+  roleOf,
+  valueOf,
+} from './roles';
 
 const ACTIONABLE = new Set([
   'button',
@@ -19,7 +27,7 @@ const ACTIONABLE = new Set([
 const NOT_TYPED = /^(checkbox|radio|file|submit|reset|button|image|range|color|hidden)$/;
 
 const PERSONAL =
-  /^(name|given-name|additional-name|family-name|email|username|organization|street-address|address-line\d|address-level\d|postal-code|country(-name)?|bday(-day|-month|-year)?|tel(-[a-z-]+)?)$/;
+  /^(name|honorific-prefix|given-name|additional-name|family-name|honorific-suffix|nickname|email|username|organization|street-address|address-line\d|address-level\d|postal-code|country(-name)?|bday(-day|-month|-year)?|tel(-[a-z-]+)?)$/;
 
 const PERSONAL_TYPE = new Set(['email', 'tel']);
 
@@ -28,6 +36,8 @@ const CONTAINER = new Set(['form', 'dialog', 'alertdialog', 'group', 'region', '
 const HEADING = 'h1, h2, h3, h4, h5, h6, [role="heading"]';
 
 const NEARBY_DEPTH = 6;
+
+const FIELDS = 'input, textarea, select, [contenteditable]';
 
 const secrets = new WeakSet<Element>();
 
@@ -94,11 +104,55 @@ function tokensOf(element: Element) {
   return (element.getAttribute('autocomplete') ?? '').toLowerCase().split(/\s+/);
 }
 
+function isField(element: Element) {
+  return (
+    element instanceof HTMLSelectElement ||
+    (element instanceof HTMLInputElement &&
+      (element.type === 'password' || !NOT_TYPED.test(element.type))) ||
+    typedField(element) === element
+  );
+}
+
 function isSecret(element: Element) {
+  if (!isField(element)) return false;
+
   return (
     (element instanceof HTMLInputElement && element.type === 'password') ||
-    REDACT_AUTOCOMPLETE.test(element.getAttribute('autocomplete') ?? '')
+    REDACT_AUTOCOMPLETE.test(element.getAttribute('autocomplete') ?? '') ||
+    looksSecret(element)
   );
+}
+
+function fieldsIn(node: Node) {
+  if (!(node instanceof Element)) return [];
+
+  const inner = Array.from(node.querySelectorAll(FIELDS));
+
+  return (node.matches(FIELDS) ? [node, ...inner] : inner).filter(isField);
+}
+
+function swapped(records: MutationRecord[]) {
+  const lost = new Set<Node>();
+
+  for (const { type, target, removedNodes } of records) {
+    if (type !== 'childList') continue;
+
+    for (const node of removedNodes) {
+      const fields = fieldsIn(node);
+
+      if (fields.length === 1 && fields.some((field) => secrets.has(field))) lost.add(target);
+    }
+  }
+
+  for (const { type, target, addedNodes } of records) {
+    if (type !== 'childList' || !lost.has(target)) continue;
+
+    for (const node of addedNodes) {
+      const fields = fieldsIn(node);
+
+      if (fields.length === 1 && fields[0]) rememberSecret(fields[0]);
+    }
+  }
 }
 
 function placesOf(element: Element) {
@@ -246,17 +300,23 @@ function base(element: Element) {
   };
 }
 
-function kept(element: Element, value: string) {
+type Hide = (value: string) => void;
+
+function kept(element: Element, value: string, hide: Hide) {
   const privacy = privacyOf(element);
+
+  if (privacy) hide(value);
 
   if (privacy === 'secret') return { redacted: true };
 
   return privacy ? { masked: privacy } : { value };
 }
 
-function selectStep(element: HTMLSelectElement): RecordedStep {
+function selectStep(element: HTMLSelectElement, hide: Hide): RecordedStep {
   const privacy = privacyOf(element);
   const labels = Array.from(element.selectedOptions, (option) => option.label || option.text);
+
+  if (privacy) for (const label of labels) hide(label);
 
   if (privacy === 'secret') return { kind: 'select', ...base(element), redacted: true };
 
@@ -267,8 +327,8 @@ function selectStep(element: HTMLSelectElement): RecordedStep {
   };
 }
 
-function inputStep(target: Element): RecordedStep | undefined {
-  if (target instanceof HTMLSelectElement) return selectStep(target);
+function inputStep(target: Element, hide: Hide): RecordedStep | undefined {
+  if (target instanceof HTMLSelectElement) return selectStep(target, hide);
 
   if (target instanceof HTMLInputElement && target.type === 'file') {
     return { kind: 'file', ...base(target) };
@@ -280,12 +340,12 @@ function inputStep(target: Element): RecordedStep | undefined {
 
   const field = typedField(target);
 
-  return field && { kind: 'fill', ...base(field), ...kept(field, valueOf(field) ?? '') };
+  return field && { kind: 'fill', ...base(field), ...kept(field, valueOf(field) ?? '', hide) };
 }
 
 function rememberSecrets(root: Document | ShadowRoot) {
   for (const element of root.querySelectorAll('*')) {
-    if (isSecret(element)) rememberSecret(element);
+    if (element.matches(FIELDS) && isSecret(element)) rememberSecret(element);
 
     const shadow = shadowOf(element);
 
@@ -298,29 +358,55 @@ export interface Recorder {
   on(): boolean;
 }
 
+/** Where the recorder sends what it saw: each step, and each value typed into a hidden field. */
+export interface RecorderSink {
+  step(step: RecordedStep): void;
+  secret(value: string): void;
+}
+
 /**
  * Records the person's clicks on actionable targets, fills, checks, selects and chosen files in
  * this frame (sidekick-21, after browse's `demonstrate`); a chosen file keeps no name. Only
- * trusted events count, so a page can't add steps, and targets inside closed shadow roots are found from the point or the focus. Each step
- * goes to `send` as it happens, so a navigation can't drop it. A field that was ever a password
- * or secret keeps no value, even after a Show button makes it text or swaps in a new input at the
- * same selector, or with the same name or label in the same form: each press re-scans for secret
- * fields before the page's own handlers run. Personal fields send their autocomplete token as
- * `masked` in place of the value, and stay masked if the page drops the token (D3 B).
+ * trusted events count, so a page can't add steps, and targets inside closed shadow roots are
+ * found from the point or the focus. Each step goes to `step` as it happens, so a navigation can't
+ * drop it.
+ *
+ * A secret field keeps no value: a password, an `autocomplete` password, one-time code or card
+ * field, a field whose name, id, label or placeholder says password, code or card, or one styled
+ * with `-webkit-text-security`. It stays secret after a Show button makes it text, or swaps in a
+ * new field at the same selector, with the same name or label in the same form, or in its place:
+ * each press re-scans for secret fields, and each press and keystroke first takes the page's
+ * pending changes.
+ * Personal fields send their autocomplete token as `masked` in place of the value, and stay masked
+ * if the page drops the token (D3 B). The value typed into a secret or masked field goes to
+ * `secret`, so the worker can scrub it wherever the page echoes it.
  */
-export function createRecorder(send: (step: RecordedStep) => void): Recorder {
+export function createRecorder(sink: RecorderSink): Recorder {
   let recording = false;
 
-  const revealed = new MutationObserver((mutations) => {
-    for (const { target, oldValue } of mutations) {
-      if (oldValue?.toLowerCase() === 'password' && target instanceof Element) {
+  const changed = (mutations: MutationRecord[]) => {
+    for (const { type, target, oldValue } of mutations) {
+      if (
+        type === 'attributes' &&
+        oldValue?.toLowerCase() === 'password' &&
+        target instanceof Element
+      ) {
         rememberSecret(target);
       }
     }
-  });
+
+    swapped(mutations);
+  };
+
+  const revealed = new MutationObserver(changed);
+
+  const catchUp = () => changed(revealed.takeRecords());
 
   const onPress = (event: Event) => {
-    if (event.isTrusted) rememberSecrets(document);
+    if (!event.isTrusted) return;
+
+    catchUp();
+    rememberSecrets(document);
   };
 
   const onClick = (event: Event) => {
@@ -330,14 +416,16 @@ export function createRecorder(send: (step: RecordedStep) => void): Recorder {
 
     const element = target && clickable(target);
 
-    if (element) send({ kind: 'click', ...base(element) });
+    if (element) sink.step({ kind: 'click', ...base(element) });
   };
 
   const onInput = (event: Event) => {
-    const target = targetOf(event);
-    const step = target && inputStep(target);
+    if (event.isTrusted) catchUp();
 
-    if (step) send(step);
+    const target = targetOf(event);
+    const step = target && inputStep(target, sink.secret);
+
+    if (step) sink.step(step);
   };
 
   const listeners = [
@@ -364,6 +452,7 @@ export function createRecorder(send: (step: RecordedStep) => void): Recorder {
 
         revealed.observe(document, {
           subtree: true,
+          childList: true,
           attributeFilter: ['type'],
           attributeOldValue: true,
         });

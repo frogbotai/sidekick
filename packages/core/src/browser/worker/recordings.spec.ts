@@ -282,3 +282,106 @@ describe('recordings after the PR #56 review (sidekick-21)', () => {
     expect(record.mock.calls.at(-1)).toEqual([1, false]);
   });
 });
+
+describe('recordings scrub typed secrets from every step (PR #56 re-check)', () => {
+  it('scrubs a secret from names, nearby text, values, options and selectors, whatever its case', async () => {
+    const { recordings } = setup();
+
+    await recordings.start(1);
+    recordings.secret(1, 'Jane Doe');
+    recordings.secret(1, 'hunter22');
+    recordings.step(1, 0, step({ name: 'Hi jane   doe', nearby: 'For JANE DOE' }));
+
+    recordings.step(
+      1,
+      0,
+      step({ kind: 'fill', role: 'textbox', name: 'Note', value: 'to jane doe' }),
+    );
+
+    recordings.step(1, 0, step({ kind: 'select', name: 'Who', options: ['Jane Doe'] }));
+    recordings.step(1, 0, step({ selector: 'li#hunter22' }));
+
+    const recorded = await recordings.stop(1);
+
+    expect(JSON.stringify(recorded)).not.toMatch(/jane|hunter22/i);
+    expect(recorded[0]).toEqual(step({ name: 'Hi [redacted]', nearby: 'For [redacted]' }));
+  });
+
+  it('scrubs steps recorded before the secret was typed, and a clipped tail that starts it', async () => {
+    const { recordings } = setup();
+
+    await recordings.start(1);
+    recordings.step(1, 0, step({ nearby: 'Signed in as jane@exam…' }));
+    recordings.secret(1, 'jane@example.com');
+
+    expect(await recordings.stop(1)).toEqual([step({ nearby: 'Signed in as [redacted]…' })]);
+  });
+
+  it('keeps one value per keystroke run, so a prefix typed on the way scrubs nothing else', async () => {
+    const { recordings } = setup();
+
+    await recordings.start(1);
+
+    for (const value of ['test', 'test1', 'test12', 'test123']) recordings.secret(1, value);
+
+    recordings.step(1, 0, step({ name: 'Test results' }));
+    recordings.step(1, 0, step({ name: 'Run test123' }));
+
+    expect((await recordings.stop(1)).map((entry) => 'name' in entry && entry.name)).toEqual([
+      'Test results',
+      'Run [redacted]',
+    ]);
+  });
+
+  it('ignores values shorter than four characters', async () => {
+    const { recordings } = setup();
+
+    await recordings.start(1);
+    recordings.secret(1, 'abc');
+    recordings.step(1, 0, step({ name: 'abc' }));
+
+    expect(await recordings.stop(1)).toEqual([step({ name: 'abc' })]);
+  });
+
+  it('scrubs a value a field kept masked by an earlier fill sends in the clear', async () => {
+    const { recordings } = setup();
+    const fill = { kind: 'fill' as const, role: 'textbox', name: 'Address', selector: 'input#a' };
+
+    await recordings.start(1);
+    recordings.step(1, 0, step({ ...fill, masked: 'street-address' }));
+    recordings.step(1, 0, step({ name: 'Next' }));
+    recordings.step(1, 0, step({ ...fill, value: '1 Main St' }));
+    recordings.step(1, 0, step({ name: 'Ship to 1 Main St' }));
+
+    expect(JSON.stringify(await recordings.stop(1))).not.toMatch(/Main/);
+  });
+
+  it('I: scrubs a typed value from url paths, plain or percent-encoded, but not the host', async () => {
+    const { tabs, recordings } = setup();
+
+    await recordings.start(1);
+    recordings.secret(1, 'jane doe');
+    recordings.secret(1, 'example');
+    tabs.commit({ tabId: 1, url: 'https://example.com/users/jane%20doe/edit' });
+    recordings.step(1, 0, step({ frameUrl: 'https://example.com/u/Jane%20Doe' }));
+
+    expect(await recordings.stop(1)).toEqual([
+      { kind: 'navigation', url: 'https://example.com/users/[redacted]/edit' },
+      step({ frameUrl: 'https://example.com/u/[redacted]' }),
+    ]);
+  });
+
+  it('scrubs the steps a replaced recording set aside, and forgets its values', async () => {
+    const { recordings } = setup();
+
+    const first = await recordings.start(1);
+
+    recordings.secret(1, 'hunter2');
+    recordings.step(1, 0, step({ name: 'hunter2' }));
+    await recordings.start(1);
+    recordings.step(1, 0, step({ name: 'hunter2' }));
+
+    expect(await recordings.stop(1, first)).toEqual([step({ name: '[redacted]' })]);
+    expect(await recordings.stop(1)).toEqual([step({ name: 'hunter2' })]);
+  });
+});

@@ -202,6 +202,17 @@ describe('the demonstrate tool (sidekick-21 req. 1, 6, 7)', () => {
     expect(recordings.recording(1)).toBe(false);
   });
 
+  it('turns the recorder off when waiting on the card fails', async () => {
+    const { handoffs, recordings, records, demonstrate } = await setup();
+
+    vi.spyOn(handoffs, 'wait').mockRejectedValueOnce(new Error('card failed'));
+
+    await expect(demonstrate()).rejects.toThrow('card failed');
+    expect(recordings.recording(1)).toBe(false);
+
+    await vi.waitFor(() => expect(records.at(-1)).toBe(false));
+  });
+
   it('ends at the last page it saw when the tab closes', async () => {
     const { tabs, demonstrate, started } = await setup();
     const result = demonstrate();
